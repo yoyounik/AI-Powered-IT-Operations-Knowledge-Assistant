@@ -1,105 +1,180 @@
 # AI-Powered IT Operations Knowledge Assistant
 
-An enterprise-oriented Generative AI application designed to help IT support engineers troubleshoot technical issues, retrieve relevant information from internal documentation, and automate support-related workflows using Retrieval-Augmented Generation (RAG).
+A Spring Boot + Spring AI application that ingests IT operations runbooks and troubleshooting documents, indexes their content in PostgreSQL/PGVector, and answers questions using Retrieval-Augmented Generation (RAG).
 
-## Overview
+> **Project status:** Backend MVP starter. It contains document ingestion, chunking, vector indexing, semantic retrieval, and LLM-backed Q&A. Authentication, multi-tenant access control, frontend UI, persistent chat history, and production hardening are not included yet.
 
-IT support teams frequently deal with large volumes of technical documentation, incident reports, troubleshooting guides, and operational knowledge.
+## Features in this starter
 
-Finding the right information manually can be time-consuming.
+- Upload PDF, TXT, and Markdown (`.md`) runbooks through a REST API.
+- Extract PDF text page-by-page and split source documents into smaller chunks.
+- Generate embeddings through Spring AI's OpenAI integration.
+- Store document vectors and metadata in PostgreSQL with the PGVector extension.
+- Retrieve the five most relevant chunks for a question using similarity search.
+- Generate an answer grounded in retrieved context and return source filenames/excerpts.
+- Validate uploaded file types and enforce a 10 MB upload limit.
+- Include Docker Compose for the database, a Dockerfile, unit tests, a Postman collection, and GitHub Actions CI.
 
-The AI-Powered IT Operations Knowledge Assistant aims to simplify this process by leveraging Large Language Models (LLMs), semantic search, and Retrieval-Augmented Generation (RAG) to provide contextual answers based on an organization's technical knowledge base.
+## Technology stack
 
-## Key Features
-
-- **Document Ingestion:** Upload and process PDF, TXT, and Markdown documents.
-- **Intelligent Document Processing:** Extract text, split documents into chunks, and generate vector embeddings.
-- **Retrieval-Augmented Generation (RAG):** Retrieve relevant document context before generating AI responses.
-- **AI-Powered Question Answering:** Ask technical questions in natural language and receive contextual answers.
-- **Semantic Search:** Identify relevant documentation based on meaning rather than exact keyword matching.
-- **Source Attribution:** Display relevant document references used to generate responses.
-- **IT Incident Classification:** Categorize support incidents based on their descriptions and severity.
-- **Conversational AI:** Maintain contextual conversations for follow-up troubleshooting queries.
-
-## Technology Stack
-
-| Component | Technology |
+| Area | Technology |
 |---|---|
-| Backend | Java 21, Spring Boot |
-| AI Integration | Spring AI |
-| LLM | OpenAI / Ollama |
-| AI Architecture | Retrieval-Augmented Generation (RAG) |
-| Embeddings | Spring AI Embedding API |
-| Vector Database | PostgreSQL + PGVector |
-| Database | PostgreSQL |
-| API Development | REST APIs |
-| Build Tool | Maven |
-| Containerization | Docker |
-| Testing | JUnit 5, Mockito |
-| Version Control | Git, GitHub |
+| Language | Java 21 |
+| Backend | Spring Boot 4.2.0, Spring MVC |
+| AI integration | Spring AI 2.1.0, ChatClient |
+| RAG | Embeddings, TokenTextSplitter, vector similarity search |
+| Vector database | PostgreSQL + PGVector |
+| Model provider | OpenAI-compatible Spring AI starter |
+| Document parsing | Spring AI PDF Document Reader |
+| Build | Maven |
+| Containerization | Docker, Docker Compose |
+| CI | GitHub Actions |
 
-## High-Level Architecture
+## Architecture
 
-1. **Client Layer:** Users interact with the application through REST APIs.
-2. **Document Processing Layer:** Uploaded documents are parsed, cleaned, and divided into smaller chunks.
-3. **Embedding Layer:** Text chunks are converted into vector embeddings.
-4. **Vector Storage Layer:** Embeddings and associated document metadata are stored in PGVector.
-5. **Retrieval Layer:** Relevant document chunks are retrieved using semantic similarity search.
-6. **AI Generation Layer:** Spring AI ChatClient sends the retrieved context and user query to the LLM.
-7. **Response Layer:** Context-aware answers are returned with supporting document references.
-
-## Example Use Case
-
-**User Query:**
-
-"Why is the scheduled file generation process failing?"
-
-**Expected AI Workflow:**
-
-- Understand the user's question.
-- Search relevant troubleshooting documents.
-- Retrieve matching operational procedures.
-- Generate a contextual explanation using the LLM.
-- Provide possible causes and recommended troubleshooting steps.
-- Reference the relevant source documentation.
-
-## Project Structure
-
-```text
-src/main/java/com/aiops/
-├── controller/
-│   ├── AssistantController.java
-│   └── DocumentController.java
-├── service/
-│   ├── AssistantService.java
-│   └── KnowledgeBaseService.java
-├── config/
-│   └── AiConfiguration.java
-├── dto/
-├── entity/
-├── repository/
-├── exception/
-└── AiOpsApplication.java
+```mermaid
+flowchart TD
+    U[User / API Client] --> API[Spring Boot REST API]
+    API --> ING[Document Ingestion Service]
+    ING --> PARSE[PDF / TXT / Markdown Parser]
+    PARSE --> SPLIT[Token Text Splitter]
+    SPLIT --> EMB[Spring AI Embedding Model]
+    EMB --> DB[(PostgreSQL + PGVector)]
+    U --> ASK[Ask Endpoint]
+    ASK --> RET[Similarity Search]
+    RET --> DB
+    RET --> CTX[Retrieved Context]
+    CTX --> LLM[Spring AI ChatClient / LLM]
+    LLM --> RESP[Answer + Source References]
 ```
 
-## Future Enhancements
+## Prerequisites
 
-- Automated root cause analysis of application logs.
-- AI-powered incident prioritization.
-- Integration with monitoring and alerting platforms.
-- Tool Calling for executing approved operational actions.
-- Integration with CI/CD pipelines.
-- Authentication and role-based access control.
-- Docker-based deployment and Kubernetes orchestration.
+- JDK 21
+- Maven 3.9+
+- Docker Desktop or Docker Engine with Docker Compose
+- An OpenAI API key with access to a chat model and `text-embedding-3-small`
 
-## Learning Objectives
+## Run locally
 
-- Enterprise GenAI application development using Spring AI.
-- Understanding RAG pipelines and vector databases.
-- Integrating LLMs into Java backend applications.
-- Designing scalable REST APIs.
-- Building AI-assisted IT operations workflows.
+1. Clone the repository and enter the project directory.
 
----
+   ```bash
+   git clone <your-github-repository-url>
+   cd ai-ops-knowledge-assistant
+   ```
 
-**Note:** This repository currently represents a project in development. Features listed above describe the intended design and roadmap; implementation status should be updated as each feature is completed.
+2. Start PostgreSQL with PGVector.
+
+   ```bash
+   docker compose up -d postgres
+   ```
+
+3. Set your API key as an environment variable. Do not commit the key to Git.
+
+   **PowerShell:**
+
+   ```powershell
+   $env:OPENAI_API_KEY="your-api-key"
+   ```
+
+   **macOS / Linux:**
+
+   ```bash
+   export OPENAI_API_KEY="your-api-key"
+   ```
+
+4. Build and run the service.
+
+   ```bash
+   mvn clean verify
+   mvn spring-boot:run
+   ```
+
+The API starts at `http://localhost:8080`.
+
+## API endpoints
+
+### 1. Upload a knowledge document
+
+`POST /api/v1/documents`
+
+Content type: `multipart/form-data`
+
+Form field: `file` (PDF, TXT, or MD; maximum 10 MB)
+
+Example:
+
+```bash
+curl -X POST http://localhost:8080/api/v1/documents \
+  -F "file=@docs/sample-knowledge/sms-file-generation-runbook.md"
+```
+
+### 2. Ask a question
+
+`POST /api/v1/assistant/ask`
+
+Content type: `application/json`
+
+```bash
+curl -X POST http://localhost:8080/api/v1/assistant/ask \
+  -H "Content-Type: application/json" \
+  -d '{"question":"What should I check if the SMS output file was not generated?"}'
+```
+
+The response contains an AI-generated answer, the number of retrieved chunks, and the source filenames/excerpts. The actual response depends on indexed documents and the configured model.
+
+## Configuration
+
+The defaults are in `src/main/resources/application.yml`. You can override them with environment variables:
+
+| Variable | Purpose | Default |
+|---|---|---|
+| `OPENAI_API_KEY` | Provider API key | Empty (required for AI calls) |
+| `OPENAI_CHAT_MODEL` | Chat model | `gpt-4.1-mini` |
+| `OPENAI_EMBEDDING_MODEL` | Embedding model | `text-embedding-3-small` |
+| `SPRING_DATASOURCE_URL` | JDBC URL | `jdbc:postgresql://localhost:5432/aiops` |
+| `SPRING_DATASOURCE_USERNAME` | Database user | `aiops` |
+| `SPRING_DATASOURCE_PASSWORD` | Database password | `aiops` |
+
+Copy `.env.example` to `.env` for a local reference. The application launched with Maven reads environment variables from your shell; Docker Compose reads `.env` automatically for Compose variable substitution.
+
+## Suggested next milestones
+
+1. Add ticket classification with Spring AI structured output (category, severity, probable cause, and recommended next action).
+2. Add conversation/session memory with user-scoped history.
+3. Add source deletion and re-indexing so updated runbooks do not leave stale chunks behind.
+4. Add Spring Security, authentication, authorization, and tenant-aware metadata filters before exposing the service to multiple users.
+5. Add integration tests with Testcontainers for PostgreSQL/PGVector and mock AI responses for deterministic tests.
+6. Add a React dashboard for document management, chat, source previews, and ticket triage.
+7. Add observability, rate limiting, prompt-injection defenses, audit logging, and secrets management before production use.
+
+## Repository structure
+
+```text
+src/main/java/com/example/aiops
+├── AiOpsKnowledgeAssistantApplication.java
+├── controller
+│   ├── AssistantController.java
+│   └── DocumentController.java
+├── dto
+│   ├── ApiError.java
+│   ├── AskRequest.java
+│   ├── AskResponse.java
+│   ├── DocumentUploadResponse.java
+│   └── SourceReference.java
+├── exception
+│   └── GlobalExceptionHandler.java
+├── service
+│   ├── AssistantService.java
+│   └── KnowledgeBaseService.java
+└── validation
+    └── UploadFileValidator.java
+```
+
+## Important notes
+
+- Use only synthetic, public, or otherwise authorized documents. Never upload employer/client runbooks, customer data, credentials, or production logs to a personal AI project.
+- This starter does not include authentication or tenant isolation. Do not expose it publicly with real operational data.
+- LLM output can be incorrect. Treat generated troubleshooting guidance as a suggestion and validate operational actions against approved procedures.
+- The project uses Spring AI 2.1.x with Spring Boot 4.2.x. Refer to the official Spring AI documentation when upgrading dependencies.
